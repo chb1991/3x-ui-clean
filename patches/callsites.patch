@@ -1,5 +1,5 @@
 diff --git a/frontend/src/api/queryKeys.ts b/frontend/src/api/queryKeys.ts
-index ee634497..7aac1b22 100644
+index c03d796ad14a618120e50bbcd66b73a7fe603fc8..97cc99e7cbd27d2c10ff7f40cba65264d65a3ff9 100644
 --- a/frontend/src/api/queryKeys.ts
 +++ b/frontend/src/api/queryKeys.ts
 @@ -1,5 +1,4 @@
@@ -7,12 +7,12 @@ index ee634497..7aac1b22 100644
 -  sponsors: () => ['sponsors'] as const,
    server: {
      status: () => ['server', 'status'] as const,
-     fail2banStatus: () => ['server', 'fail2banStatus'] as const,
+     networkInterfaces: () => ['server', 'networkInterfaces'] as const,
 diff --git a/frontend/src/components/command-palette/CommandPalette.tsx b/frontend/src/components/command-palette/CommandPalette.tsx
-index ca850552..b7832c18 100644
+index 5bf820c10fe793082a61b6aacf2485ba65c0f5d5..a2743dbf6e7832b9131338cfefba474b7e4a9467 100644
 --- a/frontend/src/components/command-palette/CommandPalette.tsx
 +++ b/frontend/src/components/command-palette/CommandPalette.tsx
-@@ -83,7 +83,6 @@ export const PALETTE_KEYWORDS: Record<string, string[]> = {
+@@ -84,7 +84,6 @@ export const PALETTE_KEYWORDS: Record<string, string[]> = {
    '/settings': ['settings', 'config', 'port', 'password', 'ssl', 'telegram'],
    '/xray': ['xray', 'templates', 'balancer', 'dns'],
    '/api-docs': ['api', 'api docs', 'swagger', 'rest api', 'endpoints'],
@@ -21,18 +21,18 @@ index ca850552..b7832c18 100644
  
  export default function CommandPalette() {
 diff --git a/frontend/src/layouts/AppSidebar.tsx b/frontend/src/layouts/AppSidebar.tsx
-index e86cc260..9f81ff10 100644
+index 52aa347b904e2c2a39c04bfb71dd232cae1eb6db..32812f13cdd123c881c71bbf047fa72b03fcff3e 100644
 --- a/frontend/src/layouts/AppSidebar.tsx
 +++ b/frontend/src/layouts/AppSidebar.tsx
-@@ -13,7 +13,6 @@ import {
-   DatabaseOutlined,
+@@ -14,7 +14,6 @@ import {
+   DesktopOutlined,
    DiscordOutlined,
    GithubOutlined,
 -  HeartOutlined,
    LogoutOutlined,
    MailOutlined,
    MenuOutlined,
-@@ -37,7 +36,6 @@ import { useCommandPalette } from '@/components/command-palette/useCommandPalett
+@@ -40,7 +39,6 @@ import { useCommandPalette } from '@/components/command-palette/useCommandPalett
  import { PANEL_ROUTES } from '@/routes/panelRoutes';
  import './AppSidebar.css';
  
@@ -40,7 +40,7 @@ index e86cc260..9f81ff10 100644
  // The palette listens for Ctrl as well as Cmd, so the chip must not show a
  // Mac glyph to the Linux and Windows operators who are most of this panel's.
  const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
-@@ -50,21 +48,6 @@ const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
+@@ -53,21 +51,6 @@ const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
  
  let hoveredAcrossRemounts = false;
  
@@ -62,24 +62,24 @@ index e86cc260..9f81ff10 100644
  function DocsButton({ ariaLabel }: { ariaLabel: string }) {
    return (
      <a
-@@ -382,7 +365,6 @@ export default function AppSidebar() {
+@@ -389,7 +372,6 @@ export default function AppSidebar() {
                  {pinned ? <PushpinFilled aria-hidden /> : <PushpinOutlined aria-hidden />}
                </button>
                <DocsButton ariaLabel={t('menu.docs') || 'Documentation'} />
 -              <DonateButton ariaLabel={t('menu.donate') || 'Donate'} />
                <ThemeCycleButton
                  id="theme-cycle"
-                 isDark={isDark}
-@@ -459,7 +441,6 @@ export default function AppSidebar() {
+                 mode={mode}
+@@ -467,7 +449,6 @@ export default function AppSidebar() {
            </div>
            <div className="drawer-header-actions">
              <DocsButton ariaLabel={t('menu.docs') || 'Documentation'} />
 -            <DonateButton ariaLabel={t('menu.donate') || 'Donate'} />
              <ThemeCycleButton
                id="theme-cycle-drawer"
-               isDark={isDark}
+               mode={mode}
 diff --git a/frontend/src/pages/api-docs/endpoints.ts b/frontend/src/pages/api-docs/endpoints.ts
-index b8cee966..846d16e4 100644
+index 8eb435b295a2761506183c7bcf3ce39a349f4905..a217311146abedd9b1b0c4a21979166956b5562a 100644
 --- a/frontend/src/pages/api-docs/endpoints.ts
 +++ b/frontend/src/pages/api-docs/endpoints.ts
 @@ -236,13 +236,6 @@ export const sections: readonly Section[] = [
@@ -97,7 +97,7 @@ index b8cee966..846d16e4 100644
          method: 'POST',
          path: '/getTwoFactorEnable',
 diff --git a/frontend/src/pages/index/IndexPage.tsx b/frontend/src/pages/index/IndexPage.tsx
-index c6d4fefb..c2457e2d 100644
+index 63fda3f394c5e484d75dfcd3f355461498a490e1..a3788c73a867a15f2c1048b9da12873738eec11a 100644
 --- a/frontend/src/pages/index/IndexPage.tsx
 +++ b/frontend/src/pages/index/IndexPage.tsx
 @@ -22,7 +22,6 @@ import { useStatusQuery } from '@/api/queries/useStatusQuery';
@@ -108,7 +108,7 @@ index c6d4fefb..c2457e2d 100644
  import { setMessageInstance } from '@/utils/messageBus';
  import OverviewActionBar from './OverviewActionBar';
  import VitalTile from './VitalTile';
-@@ -214,8 +213,6 @@ export default function IndexPage() {
+@@ -226,8 +225,6 @@ export default function IndexPage() {
                      onOpenVersionSwitch={() => setVersionOpen(true)}
                    />
  
@@ -118,18 +118,18 @@ index c6d4fefb..c2457e2d 100644
                      <div className="ov-health" style={{ color: health.color }}>
                        <span className="ov-health-mark" />
 diff --git a/frontend/src/pages/login/LoginPage.tsx b/frontend/src/pages/login/LoginPage.tsx
-index bc9b1c77..b6375f4b 100644
+index 8c6a96e2f311220561189f82714943ddef48e882..1c4a26f2cebbfbbfc5e0807e774bc677732e1505 100644
 --- a/frontend/src/pages/login/LoginPage.tsx
 +++ b/frontend/src/pages/login/LoginPage.tsx
-@@ -26,7 +26,6 @@ import { FormProvider, useForm } from 'react-hook-form';
+@@ -27,7 +27,6 @@ import { FormProvider, useForm } from 'react-hook-form';
  import { HttpUtil, LanguageManager } from '@/utils';
  import { FormField, rhfZodValidate } from '@/components/form/rhf';
  import { setMessageInstance } from '@/utils/messageBus';
 -import SponsorSlot from '@/components/sponsor/SponsorSlot';
- import { pauseAnimationsUntilLeave, useTheme } from '@/hooks/useTheme';
+ import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
  import { LoginFormSchema, TwoFactorCodeSchema, type LoginFormValues } from '@/schemas/login';
  import './LoginPage.css';
-@@ -254,7 +253,6 @@ export default function LoginPage() {
+@@ -251,7 +250,6 @@ export default function LoginPage() {
                      </Form.Item>
                    </Form>
                  </FormProvider>
@@ -138,7 +138,7 @@ index bc9b1c77..b6375f4b 100644
              )}
            </div>
 diff --git a/frontend/src/routes/panelRoutes.tsx b/frontend/src/routes/panelRoutes.tsx
-index b003a11d..63ea3be8 100644
+index b003a11df3e02c978006b81637370dbd62ffb26e..63ea3be8f00904ea69aad79aa10a70d2bc372791 100644
 --- a/frontend/src/routes/panelRoutes.tsx
 +++ b/frontend/src/routes/panelRoutes.tsx
 @@ -3,7 +3,6 @@ import type { ComponentType } from 'react';
@@ -166,7 +166,7 @@ index b003a11d..63ea3be8 100644
  
  export const PANEL_ROUTE_PATHS = PANEL_ROUTES.map((route) => route.path);
 diff --git a/internal/web/controller/index.go b/internal/web/controller/index.go
-index 0433e2ed..70a78977 100644
+index ba0bae364cf64907aa3f784da798422172bad43b..d5995d9a56b89cec8fe93d1438a78a5bee2d75ed 100644
 --- a/internal/web/controller/index.go
 +++ b/internal/web/controller/index.go
 @@ -6,7 +6,6 @@ import (
@@ -177,15 +177,16 @@ index 0433e2ed..70a78977 100644
  	"github.com/mhsanaei/3x-ui/v3/internal/web/middleware"
  	"github.com/mhsanaei/3x-ui/v3/internal/web/service"
  	"github.com/mhsanaei/3x-ui/v3/internal/web/service/panel"
-@@ -44,36 +43,12 @@ func NewIndexController(g *gin.RouterGroup) *IndexController {
+@@ -44,8 +43,6 @@ func NewIndexController(g *gin.RouterGroup) *IndexController {
  func (a *IndexController) initRouter(g *gin.RouterGroup) {
  	g.GET("/", a.index)
  	g.GET("/csrf-token", a.csrfToken)
 -	g.GET("/sponsors", a.sponsors)
 -	g.GET("/sponsors/logo/:name", a.sponsorLogo)
  
- 	g.POST("/login", middleware.CSRFMiddleware(getRemoteIp), a.login)
- 	g.POST("/logout", middleware.CSRFMiddleware(getRemoteIp), a.logout)
+ 	// The route carries three short fields; anything longer is refused unread.
+ 	g.POST("/login", middleware.MaxBodyBytes(16<<10), middleware.CSRFMiddleware(getRemoteIp), a.login)
+@@ -53,28 +50,6 @@ func (a *IndexController) initRouter(g *gin.RouterGroup) {
  	g.POST("/getTwoFactorEnable", middleware.CSRFMiddleware(getRemoteIp), a.getTwoFactorEnable)
  }
  
@@ -215,10 +216,19 @@ index 0433e2ed..70a78977 100644
  func (a *IndexController) index(c *gin.Context) {
  	if session.IsLogin(c) {
 diff --git a/internal/web/routes_contract_test.go b/internal/web/routes_contract_test.go
-index dccdcb42..9db1a170 100644
+index 7e6af1bf00d1c67bd8a851ad75201165c2badb6e..564d99f332d1966443d855fec74b94505fd09639 100644
 --- a/internal/web/routes_contract_test.go
 +++ b/internal/web/routes_contract_test.go
-@@ -33,7 +33,6 @@ var contractExtraRoutes = map[string]bool{
+@@ -24,7 +24,7 @@ and an entry for a removed route documents an endpoint that 404s. This test
+ constructs the real router and diffs it against the registry both ways.
+ 
+ Scope: everything under /panel/api/ plus the session-auth surface the
+-registry also documents (/login, /logout, /csrf-token, /sponsors,
++registry also documents (/login, /logout, /csrf-token,
+ /getTwoFactorEnable, /ws). SPA page routes are UI, not API, and stay out;
+ registry paths that start with "/{" describe the standalone subscription
+ server, which this engine does not serve.
+@@ -34,7 +34,6 @@ var contractExtraRoutes = map[string]bool{
  	"POST /login":              true,
  	"POST /logout":             true,
  	"GET /csrf-token":          true,
@@ -226,16 +236,3 @@ index dccdcb42..9db1a170 100644
  	"POST /getTwoFactorEnable": true,
  	"GET /ws":                  true,
  }
-diff --git a/tools/openapigen/main.go b/tools/openapigen/main.go
-index 3a551795..d1bfa99d 100644
---- a/tools/openapigen/main.go
-+++ b/tools/openapigen/main.go
-@@ -118,7 +118,7 @@ func run(root, outDir string) error {
- 		},
- 		{
- 			Path:        resolveRel(root, "internal/web/service/panel"),
--			StructAllow: setOf("ApiTokenView", "PanelUpdateStatus", "Sponsor", "SponsorList"),
-+			StructAllow: setOf("ApiTokenView", "PanelUpdateStatus"),
- 		},
- 		{
- 			Path:        resolveRel(root, "internal/web/controller"),

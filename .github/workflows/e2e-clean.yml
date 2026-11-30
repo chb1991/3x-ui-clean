@@ -1,0 +1,95 @@
+name: E2E 3X-UI Clean (reusable)
+
+# Real-systemd install / upgrade / rollback tests on Debian 12 and Debian 13,
+# native AMD64 and ARM64 runners, inside throw-away privileged containers.
+# Never touches any real server.
+#
+#   upgrade : install the previous Clean release (offline bundle), seed nodes
+#             (VLESS-REALITY, VMess-WS, Trojan-TLS, Hysteria2, SS2022, TUIC),
+#             force a failing upgrade -> must auto-rollback byte-identically,
+#             then really upgrade -> DB migration, node integrity, login/API,
+#             local-only listen, clean update source, manual rollback.
+#   fresh   : clean install of the new bundle.
+
+on:
+  workflow_call:
+    inputs:
+      new_tag:
+        description: 'Tag of the freshly built bundles (vX.Y.Z)'
+        required: true
+        type: string
+      old_tag:
+        description: 'Previous 3x-ui-clean release used as the upgrade source'
+        required: true
+        type: string
+      xray_version:
+        description: 'Xray-core version expected in a fresh install'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: Debian ${{ matrix.debian }} / ${{ matrix.arch }} / ${{ matrix.scenario }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        debian: ['12', '13']
+        arch: [amd64, arm64]
+        scenario: [upgrade, fresh]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout 3x-ui-clean
+        uses: actions/checkout@v4
+
+      - name: Download freshly built bundle (${{ matrix.arch }})
+        uses: actions/download-artifact@v4
+        with:
+          name: release-linux-${{ matrix.arch }}
+          path: new
+
+      - name: Download previous Clean release ${{ inputs.old_tag }} (${{ matrix.arch }})
+        if: matrix.scenario == 'upgrade'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OLD: ${{ inputs.old_tag }}
+        run: |
+          set -euo pipefail
+          gh release download "${OLD}" --repo "${GITHUB_REPOSITORY}" --dir old \
+            --pattern "3x-ui-clean-${OLD}-linux-${{ matrix.arch }}-offline.tar.gz" \
+            --pattern "3x-ui-clean-${OLD}-linux-${{ matrix.arch }}-offline.tar.gz.sha256"
+          (cd old && sha256sum -c ./*.sha256)
+
+      - name: Run E2E scenario
+        env:
+          CLEAN_REPO: ${{ github.repository }}
+          NEW: ${{ inputs.new_tag }}
+          OLD: ${{ inputs.old_tag }}
+          XRAY: ${{ inputs.xray_version }}
+        run: |
+          set -euo pipefail
+          (cd new && sha256sum -c ./*.sha256)
+          NEW_BUNDLE="new/3x-ui-clean-${NEW}-linux-${{ matrix.arch }}-offline.tar.gz"
+          if [[ "${{ matrix.scenario }}" == upgrade ]]; then
+            bash tests/run-e2e.sh '${{ matrix.debian }}' upgrade \
+              "old/3x-ui-clean-${OLD}-linux-${{ matrix.arch }}-offline.tar.gz" "${NEW_BUNDLE}" "${OLD#v}" "${NEW#v}"
+          else
+            bash tests/run-e2e.sh '${{ matrix.debian }}' fresh "${NEW_BUNDLE}" "${NEW#v}" "${XRAY}"
+          fi
+
+      - name: Upload E2E evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-debian${{ matrix.debian }}-${{ matrix.arch }}-${{ matrix.scenario }}
+          path: e2e-artifacts/
+          retention-days: 14
+          if-no-files-found: warn

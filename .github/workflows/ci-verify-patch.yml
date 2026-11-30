@@ -1,12 +1,21 @@
 name: Verify Clean Patch Compatibility
 
+# Pre-merge gate. Runs the exact same patch + build logic as the release
+# workflow (patches/prepare-upstream.sh via build-clean.yml) against the latest
+# upstream stable tag, then exercises the produced AMD64/ARM64 bundles end to end.
+
 on:
   push:
     branches: [main]
     paths:
       - 'patches/**'
       - 'scripts/**'
+      - 'tests/**'
+      - 'install.sh'
+      - 'update.sh'
       - '.github/workflows/ci-verify-patch.yml'
+      - '.github/workflows/build-clean.yml'
+      - '.github/workflows/e2e-clean.yml'
   pull_request:
   workflow_dispatch:
 
@@ -14,62 +23,96 @@ concurrency:
   group: validate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  verify-patch:
-    name: Verify Patch on Upstream (${{ matrix.target }})
+  resolve:
+    name: Resolve upstream stable tag & previous Clean release
     runs-on: ubuntu-latest
-    # Upstream main is a preview. Its patch incompatibility must remain visible
-    # but cannot veto a release validated against the latest stable tag.
-    continue-on-error: ${{ matrix.target == 'main' }}
+    outputs:
+      tag: ${{ steps.r.outputs.tag }}
+      old_tag: ${{ steps.r.outputs.old_tag }}
+      patch_base: ${{ steps.r.outputs.patch_base }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: r
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="$(gh api repos/MHSanaei/3x-ui/releases/latest --jq '.tag_name')"
+          [[ "${TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Could not resolve upstream stable tag (got '${TAG}')" >&2; exit 1; }
+          BASE="$(tr -d '[:space:]' < patches/PATCH_BASE)"
+          # Upgrade source for E2E: newest published Clean release other than the one being built.
+          OLD="$(gh release list --repo "${GITHUB_REPOSITORY}" --exclude-drafts --exclude-pre-releases --limit 50 \
+                   --json tagName --jq '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vxF "${TAG}" | sort -V | tail -n1)"
+          [[ -n "${OLD}" ]] || { echo "No previous Clean release found for the upgrade test" >&2; exit 1; }
+          echo "upstream stable: ${TAG} | patch base: ${BASE} | upgrade-from: ${OLD}"
+          if [[ "${TAG}" != "${BASE}" ]]; then
+            echo "::warning::callsites.patch was generated against ${BASE}; upstream stable is ${TAG}. Regenerate the patch (README › Regenerating the patch)."
+          fi
+          { echo "tag=${TAG}"; echo "old_tag=${OLD}"; echo "patch_base=${BASE}"; } >> "$GITHUB_OUTPUT"
+
+  maintenance:
+    name: Maintenance script safety
+    uses: ./.github/workflows/safety-maintenance.yml
+
+  patch-clone-modes:
+    name: Patch apply (full / shallow / partial clones)
+    needs: resolve
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        target: [latest-release, main]
+        which: [stable, base]
     steps:
-      - name: Checkout 3x-ui-clean
-        uses: actions/checkout@v4
-
-      - name: Clone Upstream (${{ matrix.target }})
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v4
+      - name: apply-clean.sh must produce one identical tree for every clone mode
         run: |
-          if [[ "${{ matrix.target }}" == "latest-release" ]]; then
-            REF="$(gh api repos/MHSanaei/3x-ui/releases/latest --jq '.tag_name')"
-          else
-            REF="main"
-          fi
-          echo "Testing against upstream ref: ${REF}"
-          # Filter blobs, but retain history needed by git apply --3way.
-          git clone --branch "${REF}" --filter=blob:none https://github.com/MHSanaei/3x-ui.git upstream-src
+          set -euo pipefail
+          T='${{ matrix.which == 'stable' && needs.resolve.outputs.tag || needs.resolve.outputs.patch_base }}'
+          bash tests/patch-clone-modes.sh "${T}"
 
-      - name: Run apply-clean.sh & Semantic Guard
-        run: |
-          CLEAN_REPO="${GITHUB_REPOSITORY}" bash patches/apply-clean.sh upstream-src
+  build:
+    name: Build & qualify
+    needs: resolve
+    uses: ./.github/workflows/build-clean.yml
+    with:
+      upstream_ref: ${{ needs.resolve.outputs.tag }}
+      platforms: '["amd64","arm64"]'
 
-      - name: Setup Go
-        uses: actions/setup-go@v5
+  e2e:
+    name: Install / upgrade / rollback E2E
+    needs: [resolve, build]
+    uses: ./.github/workflows/e2e-clean.yml
+    with:
+      new_tag: ${{ needs.resolve.outputs.tag }}
+      old_tag: ${{ needs.resolve.outputs.old_tag }}
+      xray_version: ${{ needs.build.outputs.xray_version }}
+
+  upstream-main-preview:
+    name: Preview against upstream main (non-blocking)
+    runs-on: ubuntu-latest
+    # Upstream main is a moving preview: its incompatibility must stay visible
+    # but cannot veto a change validated against the latest stable tag.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone upstream main (full history) & apply patch
+        run: bash patches/prepare-upstream.sh main upstream-src
+      - uses: actions/setup-go@v5
         with:
           go-version-file: upstream-src/go.mod
-          check-latest: true
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+          cache-dependency-path: upstream-src/go.sum
+      - uses: actions/setup-node@v4
         with:
           node-version-file: upstream-src/.nvmrc
-          cache: 'npm'
-          cache-dependency-path: upstream-src/frontend/package-lock.json
-
-      - name: Verify Codegen, TypeScript & Go Compilation
+      - name: Codegen, typecheck, build & route contract
         working-directory: upstream-src
         run: |
+          set -euo pipefail
           go run ./tools/openapigen
-          cd frontend
-          npm ci
-          npm run typecheck
-          npm run build
-          cd ..
-          go test -v ./internal/web -run TestRoutesContract
-          go test ./internal/util/version/...
-          # Confirm a real Go executable can be produced from the patched source.
-          go build -o /tmp/x-ui-clean-qualification .
-          /tmp/x-ui-clean-qualification -v
+          (cd frontend && npm ci --no-audit --no-fund && npm run typecheck && npm run build)
+          go test -count=1 ./internal/web -run TestRoutesContract
+          go build -o /tmp/x-ui-preview . && /tmp/x-ui-preview -v

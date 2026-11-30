@@ -1,0 +1,248 @@
+name: Build 3X-UI Clean (reusable)
+
+# The single build definition shared by "Verify Clean Patch Compatibility"
+# (ci-verify-patch.yml) and "Sync Upstream & Release" (sync-and-release.yml).
+# The upstream tree is cloned and patched exactly once (patches/prepare-upstream.sh),
+# qualified, and every architecture is compiled from that same patched tree.
+
+on:
+  workflow_call:
+    inputs:
+      upstream_ref:
+        description: 'Upstream MHSanaei/3x-ui tag (vX.Y.Z)'
+        required: true
+        type: string
+      platforms:
+        description: 'JSON array of Linux platforms to package'
+        required: false
+        default: '["amd64","arm64"]'
+        type: string
+    outputs:
+      upstream_sha:
+        value: ${{ jobs.prepare.outputs.upstream_sha }}
+      patched_tree:
+        value: ${{ jobs.prepare.outputs.patched_tree }}
+      xray_version:
+        value: ${{ jobs.prepare.outputs.xray_version }}
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Patch, Qualify & Package Source (${{ inputs.upstream_ref }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      upstream_sha: ${{ steps.patch.outputs.upstream_sha }}
+      patched_tree: ${{ steps.patch.outputs.patched_tree }}
+      xray_version: ${{ steps.xray.outputs.version }}
+    steps:
+      - name: Checkout 3x-ui-clean
+        uses: actions/checkout@v4
+
+      - name: Clone upstream (full history) & apply clean patch + semantic guard
+        id: patch
+        env:
+          REF: ${{ inputs.upstream_ref }}
+        run: |
+          set -euo pipefail
+          [[ "${REF}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Release builds require a vX.Y.Z tag, got '${REF}'" >&2; exit 1; }
+          CLEAN_REPO="${GITHUB_REPOSITORY}" \
+            CLEAN_TREE_OUT="${RUNNER_TEMP}/tree" \
+            PATCH_DIAG_OUT="${RUNNER_TEMP}/patch-diag.md" \
+            bash patches/prepare-upstream.sh "${REF}" upstream-src
+          echo "upstream_sha=$(git -C upstream-src rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "patched_tree=$(cat "${RUNNER_TEMP}/tree")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload patch conflict diagnostics (if incompatible)
+        if: failure() && steps.patch.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: patch-failure-diag
+          path: ${{ runner.temp }}/patch-diag.md
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Resolve Xray-core version pinned by upstream (no fallback)
+        id: xray
+        run: |
+          set -euo pipefail
+          XRAY_VERSION="$(bash patches/xray-core.sh version upstream-src)"
+          # Prove the pinned release really exists before any packaging starts.
+          curl -fsSIL --retry 3 -o /dev/null "https://github.com/XTLS/Xray-core/releases/tag/${XRAY_VERSION}"
+          echo "Upstream ${{ inputs.upstream_ref }} pins Xray-core ${XRAY_VERSION}"
+          echo "version=${XRAY_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream-src/go.mod
+          cache-dependency-path: upstream-src/go.sum
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: upstream-src/.nvmrc
+          cache: 'npm'
+          cache-dependency-path: upstream-src/frontend/package-lock.json
+
+      - name: OpenAPI / Zod code generation
+        working-directory: upstream-src
+        run: |
+          set -euo pipefail
+          go run ./tools/openapigen
+          # Generation must be deterministic: a second run may not change anything.
+          git add -A frontend/src/generated
+          go run ./tools/openapigen
+          git diff --exit-code -- frontend/src/generated
+
+      - name: Frontend install, TypeScript typecheck, unit tests & production build
+        working-directory: upstream-src/frontend
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm test
+          npm run build
+
+      - name: Zero-ad check on generated code, OpenAPI spec and embedded bundle
+        working-directory: upstream-src
+        run: |
+          set -euo pipefail
+          node -e '
+            const spec = require("./frontend/public/openapi.json");
+            const paths = Object.keys(spec.paths || {});
+            if (paths.length < 100) { console.error(`OpenAPI spec suspiciously small: ${paths.length} paths`); process.exit(1); }
+            const bad = paths.filter(p => /sponsor/i.test(p));
+            if (bad.length) { console.error("Sponsor paths in OpenAPI:", bad); process.exit(1); }
+            const schemas = Object.keys((spec.components || {}).schemas || {}).filter(s => /sponsor/i.test(s));
+            if (schemas.length) { console.error("Sponsor schemas in OpenAPI:", schemas); process.exit(1); }
+            console.log(`OpenAPI OK: ${paths.length} paths, no sponsor paths/schemas`);
+          '
+          # adTag = MTProto "sponsored channel" of the operator's own proxy (protocol feature, kept).
+          if grep -rn -i -E 'sponsor|donate' frontend/src/generated frontend/public/openapi.json internal/web/dist \
+              | grep -v -i -E 'adTag|sponsor(ed)? channel'; then
+            echo "Ad/sponsor residue in generated code or production bundle" >&2
+            exit 1
+          fi
+
+      - name: Go tests (full suite incl. MCP, API scopes & route contract) & native build
+        working-directory: upstream-src
+        run: |
+          set -euo pipefail
+          go vet ./...
+          go test -count=1 ./...
+          go test -count=1 -v ./internal/web -run 'TestRoutesContract|TestMCP'
+          go build -o "${RUNNER_TEMP}/x-ui-native" .
+          ver="$("${RUNNER_TEMP}/x-ui-native" -v)"
+          [[ "v${ver}" == "${{ inputs.upstream_ref }}" ]] || { echo "binary reports ${ver}" >&2; exit 1; }
+
+      - name: Runtime API route, MCP, auth scope & self-update smoke test
+        env:
+          CLEAN_REPO: ${{ github.repository }}
+        run: bash tests/runtime-smoke.sh "${RUNNER_TEMP}/x-ui-native"
+
+      - name: Package patched corresponding source (GPL-3.0)
+        env:
+          TAG: ${{ inputs.upstream_ref }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          SRC_ARCHIVE="dist/3x-ui-clean-${TAG}-source.tar.gz"
+          tar --exclude='./upstream-src/.git' \
+              --exclude='./upstream-src/frontend/node_modules' \
+              --exclude='./upstream-src/internal/web/dist' \
+              --owner=0 --group=0 \
+              -czf "${SRC_ARCHIVE}" ./upstream-src ./patches ./scripts ./LICENSE ./README.md ./CHANGELOG-CLEAN.md
+          (cd dist && sha256sum "$(basename "${SRC_ARCHIVE}")" > "$(basename "${SRC_ARCHIVE}").sha256")
+          # Build tree for the per-architecture jobs (patched source + built frontend, no VCS/node_modules).
+          tar --exclude='./.git' --exclude='./frontend/node_modules' -C upstream-src -czf patched-tree.tar.gz .
+
+      - name: Upload source & build tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: clean-source
+          path: |
+            dist/3x-ui-clean-${{ inputs.upstream_ref }}-source.tar.gz
+            dist/3x-ui-clean-${{ inputs.upstream_ref }}-source.tar.gz.sha256
+          if-no-files-found: error
+
+      - name: Upload patched build tree
+        uses: actions/upload-artifact@v4
+        with:
+          name: patched-tree
+          path: patched-tree.tar.gz
+          retention-days: 3
+          if-no-files-found: error
+
+  package:
+    name: Build & Package (${{ matrix.platform }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        platform: ${{ fromJson(inputs.platforms) }}
+    steps:
+      - name: Checkout 3x-ui-clean
+        uses: actions/checkout@v4
+
+      - name: Download patched build tree & source archive
+        uses: actions/download-artifact@v4
+        with:
+          path: in
+
+      - name: Unpack patched tree
+        run: |
+          set -euo pipefail
+          mkdir upstream-src
+          tar -xzf in/patched-tree/patched-tree.tar.gz -C upstream-src
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream-src/go.mod
+          cache-dependency-path: upstream-src/go.sum
+
+      - name: Static build & assemble release archives
+        env:
+          CLEAN_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG='${{ inputs.upstream_ref }}'
+          bash patches/build-package.sh upstream-src '${{ matrix.platform }}' "${TAG}" \
+            '${{ needs.prepare.outputs.xray_version }}' dist \
+            "in/clean-source/3x-ui-clean-${TAG}-source.tar.gz"
+
+      - name: Set up QEMU (foreign-architecture smoke test)
+        if: matrix.platform != 'amd64'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Smoke-test packaged binaries on target architecture
+        env:
+          WANT_TAG: ${{ inputs.upstream_ref }}
+          WANT_XRAY: ${{ needs.prepare.outputs.xray_version }}
+        run: |
+          set -euo pipefail
+          P='${{ matrix.platform }}'
+          case "${P}" in amd64) DP=linux/amd64 ;; arm64) DP=linux/arm64 ;; armv7) DP=linux/arm/v7 ;; armv6) DP=linux/arm/v6 ;; 386) DP=linux/386 ;; s390x) DP=linux/s390x ;; *) DP="" ;; esac
+          mkdir smoke && tar -xzf "dist/x-ui-linux-${P}.tar.gz" -C smoke
+          if [[ -z "${DP}" ]]; then echo "No emulator image for ${P}; architecture verified by file(1) only"; file smoke/x-ui/x-ui; exit 0; fi
+          docker run --rm --platform "${DP}" -e WANT_TAG -e WANT_XRAY -v "${PWD}/smoke/x-ui:/x:ro" debian:12-slim sh -ec '
+            v="$(/x/x-ui -v)"; echo "x-ui -v: ${v}"; [ "v${v}" = "${WANT_TAG}" ]
+            xb="$(ls /x/bin/xray-linux-*)"; line="$("${xb}" version | head -n1)"; echo "${line}"
+            echo "${line}" | grep -q "^Xray ${WANT_XRAY#v} "
+          '
+
+      - name: Upload release archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-${{ matrix.platform }}
+          path: |
+            dist/x-ui-linux-${{ matrix.platform }}.tar.gz
+            dist/x-ui-linux-${{ matrix.platform }}.tar.gz.sha256
+            dist/3x-ui-clean-${{ inputs.upstream_ref }}-linux-${{ matrix.platform }}-offline.tar.gz
+            dist/3x-ui-clean-${{ inputs.upstream_ref }}-linux-${{ matrix.platform }}-offline.tar.gz.sha256
+          if-no-files-found: error

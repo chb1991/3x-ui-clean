@@ -94,9 +94,14 @@ _is_xui_running() {
     if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet x-ui 2>/dev/null; then
         return 0
     fi
-    if pgrep -x x-ui >/dev/null 2>&1; then
-        return 0
-    fi
+    local entry exe
+    for entry in /proc/[0-9]*/exe; do
+        [[ -e "${entry}" ]] || continue
+        exe="$(readlink -f "${entry}" 2>/dev/null || true)"
+        case "${exe}" in
+            "${xui_folder}/x-ui"|"${xui_folder}/x-ui (deleted)") return 0 ;;
+        esac
+    done
     return 1
 }
 
@@ -335,6 +340,7 @@ fi
 log_info "Reloading service manager and starting x-ui..."
 if command -v systemctl >/dev/null 2>&1; then
     systemctl daemon-reload 2>/dev/null || true
+    systemctl reset-failed x-ui 2>/dev/null || true
     systemctl enable x-ui 2>/dev/null || true
     systemctl start x-ui
 else

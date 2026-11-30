@@ -2,6 +2,9 @@
 upstream-src/
 dist/
 build/
+e2e-artifacts/
+__pycache__/
+*.pyc
 *.tar.gz
 *.zip
 *.sha256
