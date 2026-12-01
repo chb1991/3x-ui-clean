@@ -1,8 +1,7 @@
 name: Sync Upstream & Release 3X-UI Clean
 
 on:
-  # A reviewed change to the patch / maintenance tooling automatically rebuilds
-  # the stable release only after PR merge (never while still in a PR).
+  # Recheck upstream and publish any missing stable release after reviewed changes.
   push:
     branches: [main]
     paths:
@@ -68,7 +67,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_TAG: ${{ inputs.upstream_tag }}
-          FORCE_REBUILD: ${{ inputs.force_rebuild || github.event_name == 'push' }}
+          FORCE_REBUILD: ${{ inputs.force_rebuild }}
           ALL_ARCHS: ${{ inputs.build_all_archs }}
         run: |
           set -euo pipefail
@@ -96,8 +95,10 @@ jobs:
 
           if [[ "${FORCE_REBUILD}" == "true" ]]; then
             echo "should_build=true" >> "$GITHUB_OUTPUT"
-          elif gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "Release ${TAG} already exists in ${GITHUB_REPOSITORY}. Skipping build."
+          elif [[ "$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+                      --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease) | not' 2>/dev/null)" == true ]]; then
+            LATEST="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')"
+            echo "Stable release ${TAG} already published. Latest: ${LATEST}."
             echo "should_build=false" >> "$GITHUB_OUTPUT"
           else
             echo "New upstream release ${TAG} detected! Proceeding with Clean build."
@@ -354,9 +355,9 @@ jobs:
           retry gh release edit "${TAG}" --repo "${GITHUB_REPOSITORY}" \
             --draft=false --prerelease=false --latest
 
-          # Final consistency check: published, not draft, and resolved as Latest.
+          # Final consistency check: published as a stable release and resolved as Latest.
           sleep 3
-          [[ "$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq .isDraft)" == "false" ]]
-          [[ "$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" --json isLatest --jq .isLatest)" == "true" ]]
-          [[ "$(gh release view --repo "${GITHUB_REPOSITORY}" --json tagName --jq .tagName)" == "${TAG}" ]]
+          [[ "$(gh release view "${TAG}" --repo "${GITHUB_REPOSITORY}" \
+                --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease) | not')" == true ]]
+          [[ "$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq '.tag_name')" == "${TAG}" ]]
           echo "Published & verified 3X-UI Clean ${TAG} as Latest release."
