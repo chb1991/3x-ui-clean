@@ -57,9 +57,14 @@ _is_xui_running() {
     if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet x-ui 2>/dev/null; then
         return 0
     fi
-    if pgrep -x x-ui >/dev/null 2>&1; then
-        return 0
-    fi
+    local entry exe
+    for entry in /proc/[0-9]*/exe; do
+        [[ -e "${entry}" ]] || continue
+        exe="$(readlink -f "${entry}" 2>/dev/null || true)"
+        case "${exe}" in
+            "${xui_folder}/x-ui"|"${xui_folder}/x-ui (deleted)") return 0 ;;
+        esac
+    done
     return 1
 }
 
@@ -274,11 +279,20 @@ if [[ -n "${offline_archive}" ]]; then
     bundled_scripts_dir="$(find "${stage_dir}" -maxdepth 2 -type d -name "scripts" | head -n1 || true)"
 else
     command -v curl >/dev/null 2>&1 || _fail "ERROR: 'curl' is required for online upgrades."
+    # The web panel exports XUI_UPDATE_PROXY (socks5h://127.0.0.1:<port>) when a
+    # panel egress outbound is configured, so GitHub stays reachable from servers
+    # whose direct route or DNS is filtered. Empty means a direct connection.
+    curl_proxy=()
+    if [[ -n "${XUI_UPDATE_PROXY:-}" ]]; then
+        [[ "${XUI_UPDATE_PROXY}" =~ ^(socks5h?|https?)://[^[:space:]]+$ ]] || _fail "ERROR: Invalid XUI_UPDATE_PROXY value."
+        curl_proxy=(--proxy "${XUI_UPDATE_PROXY}")
+        echo -e "${green}Using panel egress proxy for downloads: ${XUI_UPDATE_PROXY}${plain}"
+    fi
     if [[ -z "${target_tag}" ]]; then
         echo -e "${green}[1/6] Resolving latest release tag from ${CLEAN_REPO}...${plain}"
-        target_tag="$(curl -fsSL --retry 3 --connect-timeout 15 "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' | head -n1 || true)"
+        target_tag="$(curl ${curl_proxy[@]+"${curl_proxy[@]}"} -fsSL --retry 3 --connect-timeout 15 "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' | head -n1 || true)"
         if [[ -z "${target_tag}" ]]; then
-            redirect_url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' --retry 3 --connect-timeout 15 "https://github.com/${CLEAN_REPO}/releases/latest" 2>/dev/null || true)"
+            redirect_url="$(curl ${curl_proxy[@]+"${curl_proxy[@]}"} -fsSLI -o /dev/null -w '%{url_effective}' --retry 3 --connect-timeout 15 "https://github.com/${CLEAN_REPO}/releases/latest" 2>/dev/null || true)"
             target_tag="$(echo "${redirect_url}" | sed -n 's#.*/releases/tag/##p' | tr -d '[:space:]')"
         fi
         [[ -z "${target_tag}" ]] && _fail "ERROR: Could not resolve latest release tag from ${CLEAN_REPO}."
@@ -291,11 +305,11 @@ else
     download_url="https://github.com/${CLEAN_REPO}/releases/download/${target_tag}/$(basename "${archive_file}")"
     sha_url="${download_url}.sha256"
     echo -e "${green}[1/6] Downloading 3X-UI Clean ${target_tag} (${TARGET_ARCH})...${plain}"
-    curl -fL --retry 5 --retry-delay 3 --connect-timeout 15 -o "${archive_file}" "${download_url}" || _fail "ERROR: Failed to download ${download_url}"
+    curl ${curl_proxy[@]+"${curl_proxy[@]}"} -fL --retry 5 --retry-delay 3 --connect-timeout 15 -o "${archive_file}" "${download_url}" || _fail "ERROR: Failed to download ${download_url}"
 
     # Verify SHA256 (mandatory for all tagged releases that publish .sha256)
     echo -e "${green}Verifying SHA256 checksum...${plain}"
-    if ! curl -fsSL --retry 3 --connect-timeout 15 -o "${archive_file}.sha256" "${sha_url}"; then
+    if ! curl ${curl_proxy[@]+"${curl_proxy[@]}"} -fsSL --retry 3 --connect-timeout 15 -o "${archive_file}.sha256" "${sha_url}"; then
         _fail "ERROR: Failed to download SHA256 checksum file from ${sha_url}"
     fi
     expected_sha="$(awk '{print $1}' "${archive_file}.sha256" | tr 'A-F' 'a-f')"
@@ -563,6 +577,7 @@ else
     fi
     # Default: do not rewrite 10-xui-sandbox.conf (or any administrator override).
     systemctl daemon-reload
+    systemctl reset-failed x-ui 2>/dev/null || true
     systemctl start x-ui || _fail "ERROR: systemctl start x-ui failed!"
 fi
 

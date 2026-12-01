@@ -7,14 +7,17 @@ on:
       - 'install.sh'
       - 'update.sh'
       - 'tests/**'
+      - 'patches/**'
       - '.github/workflows/safety-maintenance.yml'
+  # Also the mandatory release gate (sync-and-release.yml) and part of ci-verify-patch.yml.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: validate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: validate-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -23,13 +26,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check Bash syntax
+      - name: Check Bash / Python syntax
         run: |
           set -euo pipefail
-          for script in scripts/install.sh scripts/update.sh scripts/backup.sh scripts/rollback.sh install.sh update.sh; do
+          for script in scripts/*.sh install.sh update.sh patches/*.sh tests/*.sh tests/e2e/*.sh; do
             echo "Checking ${script}"
             bash -n "${script}"
           done
+          python3 -m py_compile tests/e2e/xui_api.py patches/changelog-release.py
       - name: Ensure root and script entrypoints agree
         run: |
           set -euo pipefail
@@ -48,12 +52,27 @@ jobs:
       - name: Check fail-closed safety contracts
         run: |
           set -euo pipefail
+          # NB: a bare `! grep ...` is exempt from `set -e` and could never fail
+          # this step; negative contracts therefore go through forbid().
+          forbid() { if grep -n "$@"; then echo "::error::forbidden pattern present: $1" >&2; exit 1; fi; }
           for script in scripts/update.sh scripts/rollback.sh scripts/install.sh; do
             grep -q 'CLEAN_SCRIPT_PROTOCOL=2' "${script}"
             grep -q 'XUI_STAGING_DIR:-/var/tmp' "${script}"
           done
-          ! grep -q '/tmp/x-ui-update-stage' scripts/update.sh
-          ! grep -q '/tmp/x-ui-rollback-' scripts/rollback.sh
-          ! grep -q 'raw.githubusercontent.com/${CLEAN_REPO}/main/scripts/${sname}' scripts/update.sh
+          forbid '/tmp/x-ui-update-stage' scripts/update.sh
+          forbid '/tmp/x-ui-rollback-' scripts/rollback.sh
+          forbid -F 'raw.githubusercontent.com/${CLEAN_REPO}/main/scripts/${sname}' scripts/update.sh
           grep -q 'Refusing unexpected stop of active VLESS/REALITY nodes' scripts/backup.sh
           grep -q 'Missing offline .sha256 sidecar' scripts/update.sh
+          # Panel egress bridge (XUI_UPDATE_PROXY) must be honoured by every online download.
+          grep -q 'XUI_UPDATE_PROXY' scripts/update.sh
+          if grep -n 'curl ' scripts/update.sh | grep -v 'command -v curl' | grep -v 'curl_proxy'; then
+            echo "::error::online download in update.sh ignores XUI_UPDATE_PROXY" >&2; exit 1
+          fi
+      - name: Release tooling must never fall back to a stale Xray-core
+        run: |
+          set -euo pipefail
+          files=(patches/*.sh .github/workflows/build-clean.yml .github/workflows/sync-and-release.yml .github/workflows/ci-verify-patch.yml)
+          if grep -nE 'Xray-core/releases/download/v[0-9]|Xray_URL:-' "${files[@]}"; then
+            echo "::error::hard-coded / fallback Xray-core version found" >&2; exit 1
+          fi

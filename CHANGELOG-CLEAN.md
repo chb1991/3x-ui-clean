@@ -1,3 +1,15 @@
+## v3.12.0 (2026-11-30)
+
+- **Upstream Release**: [`MHSanaei/3x-ui@v3.12.0`](https://github.com/MHSanaei/3x-ui/releases/tag/v3.12.0)
+- **Upstream Commit**: `0ed4e0355cf1fe94a396d60cb637745a2ded28ec`
+- **Bundled Xray-core**: `v26.11.9` (strictly extracted from upstream `.github/workflows/release.yml`, no fallback)
+- **License**: GNU GPL v3.0
+- **Modifications Applied**:
+  - Regenerated minimal 9-file `--full-index` `patches/callsites.patch` against upstream `v3.12.0` (`patches/PATCH_BASE`), preserving all official v3.12.0 features (including native MCP, API token scopes & security controls, REALITY, VLESS, Hysteria2, TUIC, theme-mode login updates, and egress-proxy panel updates).
+  - Removed all 11 dedicated sponsor/ad files (`patches/remove-files.txt`), backend `/sponsors` & `/sponsors/logo/:name` routes, frontend sponsor slots/page/menu/Donate button; moved dead sponsor CSS (`AppSidebar.css`, `LoginPage.css`, `page-shell.css`), Vite `/sponsors` proxy entry, OpenAPI/Zod sponsor entries, and dead sponsor/donate i18n keys across all 14 locale files to context-independent semantic cleanup in `patches/apply-clean.sh` to minimize future upstream merge conflicts.
+  - Redirected in-panel & CLI self-updater (`panel.go`, `x-ui.sh`, `update.sh`, `install.sh`) to `chb1991/3x-ui-clean`; added `XUI_UPDATE_PROXY` egress-proxy support in `scripts/update.sh` / `update.sh`, fixed `_is_xui_running()` in `scripts/{backup,rollback,update}.sh` to match `/proc/*/exe` against `${xui_folder}/x-ui` instead of `pgrep -x x-ui` (preventing `/usr/bin/x-ui rollback` / `backup` from self-matching), and added `systemctl reset-failed x-ui` before restarting on rollback/upgrade (preventing Debian 13 `StartLimitBurst` from blocking auto-rollback after a crash-looping upgrade).
+  - Unified PR verification and release pipelines (`build-clean.yml`, `e2e-clean.yml`, `prepare-upstream.sh`, `xray-core.sh`, `build-package.sh`), fixed shallow/partial-clone `git apply --3way` missing-blob failures, added automated GitHub Issue alerts on upstream incompatibility (`notify-incompatible`), gated Release Latest promotion on complete asset upload + SHA256 verification, and added full Debian 12/13 × AMD64/ARM64 systemd E2E install/upgrade/migration/rollback gates.
+
 ## v3.11.0 (2026-11-17)
 
 - **Upstream Release**: [`MHSanaei/3x-ui@v3.11.0`](https://github.com/MHSanaei/3x-ui/releases/tag/v3.11.0)
