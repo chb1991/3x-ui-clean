@@ -97,11 +97,12 @@ jobs:
           go run ./tools/openapigen
           git diff --exit-code -- frontend/src/generated
 
-      - name: Frontend install, TypeScript typecheck, unit tests & production build
+      - name: Frontend install, TypeScript typecheck, tests & production build
         working-directory: upstream-src/frontend
         run: |
           set -euo pipefail
           npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
           npm run typecheck
           npm test
           npm run build
