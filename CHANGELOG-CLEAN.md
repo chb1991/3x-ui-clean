@@ -10,6 +10,15 @@
   - Redirected in-panel & CLI self-updater (`panel.go`, `x-ui.sh`, `update.sh`, `install.sh`) to `chb1991/3x-ui-clean`; added `XUI_UPDATE_PROXY` egress-proxy support in `scripts/update.sh` / `update.sh`, fixed `_is_xui_running()` in `scripts/{backup,rollback,update}.sh` to match `/proc/*/exe` against `${xui_folder}/x-ui` instead of `pgrep -x x-ui` (preventing `/usr/bin/x-ui rollback` / `backup` from self-matching), and added `systemctl reset-failed x-ui` before restarting on rollback/upgrade (preventing Debian 13 `StartLimitBurst` from blocking auto-rollback after a crash-looping upgrade).
   - Unified PR verification and release pipelines (`build-clean.yml`, `e2e-clean.yml`, `prepare-upstream.sh`, `xray-core.sh`, `build-package.sh`), fixed shallow/partial-clone `git apply --3way` missing-blob failures, added automated GitHub Issue alerts on upstream incompatibility (`notify-incompatible`), gated Release Latest promotion on complete asset upload + SHA256 verification, and added full Debian 12/13 × AMD64/ARM64 systemd E2E install/upgrade/migration/rollback gates.
 
+### SHA256 Checksums
+```text
+3c5ef2a5f1690b24490b893c81729242f5794275a6d97a1f178eb0769a8d39b8  3x-ui-clean-v3.12.0-linux-amd64-offline.tar.gz
+1fcbcb50be7448888ad81581c25e2e40224c2ec13741381193568de021bc0780  3x-ui-clean-v3.12.0-linux-arm64-offline.tar.gz
+a460e0f74631c0e3d14eeffc067f790e251b6db59fa166cdf54b6f960ec91668  3x-ui-clean-v3.12.0-source.tar.gz
+2a3149bb8c89e776f08cd93bc403459dbda6f3554143d09efd9b4054d2a12210  x-ui-linux-amd64.tar.gz
+8d0e659f7c04275e250fd937650c8d69000900aa75aab952d4ce1a17cdeb3d3f  x-ui-linux-arm64.tar.gz
+```
+
 ## v3.11.0 (2026-11-17)
 
 - **Upstream Release**: [`MHSanaei/3x-ui@v3.11.0`](https://github.com/MHSanaei/3x-ui/releases/tag/v3.11.0)
