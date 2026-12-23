@@ -1,5 +1,5 @@
 diff --git a/frontend/src/api/queryKeys.ts b/frontend/src/api/queryKeys.ts
-index c03d796ad14a618120e50bbcd66b73a7fe603fc8..97cc99e7cbd27d2c10ff7f40cba65264d65a3ff9 100644
+index e27098d624f511c05aaa1b0e9497bc62db7031e0..17e7e6586c1c0e0db729b59e07fbc532840bfde2 100644
 --- a/frontend/src/api/queryKeys.ts
 +++ b/frontend/src/api/queryKeys.ts
 @@ -1,5 +1,4 @@
@@ -21,7 +21,7 @@ index 5bf820c10fe793082a61b6aacf2485ba65c0f5d5..a2743dbf6e7832b9131338cfefba474b
  
  export default function CommandPalette() {
 diff --git a/frontend/src/layouts/AppSidebar.tsx b/frontend/src/layouts/AppSidebar.tsx
-index 52aa347b904e2c2a39c04bfb71dd232cae1eb6db..32812f13cdd123c881c71bbf047fa72b03fcff3e 100644
+index 3179a10d09dabffb21bb136516b53b63be285c34..7139a098bdac90c2f247e05020c6334f1c3f4d7b 100644
 --- a/frontend/src/layouts/AppSidebar.tsx
 +++ b/frontend/src/layouts/AppSidebar.tsx
 @@ -14,7 +14,6 @@ import {
@@ -32,7 +32,7 @@ index 52aa347b904e2c2a39c04bfb71dd232cae1eb6db..32812f13cdd123c881c71bbf047fa72b
    LogoutOutlined,
    MailOutlined,
    MenuOutlined,
-@@ -40,7 +39,6 @@ import { useCommandPalette } from '@/components/command-palette/useCommandPalett
+@@ -41,7 +40,6 @@ import { useCommandPalette } from '@/components/command-palette/useCommandPalett
  import { PANEL_ROUTES } from '@/routes/panelRoutes';
  import './AppSidebar.css';
  
@@ -40,7 +40,7 @@ index 52aa347b904e2c2a39c04bfb71dd232cae1eb6db..32812f13cdd123c881c71bbf047fa72b
  // The palette listens for Ctrl as well as Cmd, so the chip must not show a
  // Mac glyph to the Linux and Windows operators who are most of this panel's.
  const SHORTCUT_MODIFIER = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
-@@ -53,21 +51,6 @@ const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
+@@ -54,21 +52,6 @@ const SIDEBAR_PINNED_KEY = 'sidebar-pinned';
  
  let hoveredAcrossRemounts = false;
  
@@ -62,7 +62,7 @@ index 52aa347b904e2c2a39c04bfb71dd232cae1eb6db..32812f13cdd123c881c71bbf047fa72b
  function DocsButton({ ariaLabel }: { ariaLabel: string }) {
    return (
      <a
-@@ -389,7 +372,6 @@ export default function AppSidebar() {
+@@ -428,7 +411,6 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
                  {pinned ? <PushpinFilled aria-hidden /> : <PushpinOutlined aria-hidden />}
                </button>
                <DocsButton ariaLabel={t('menu.docs') || 'Documentation'} />
@@ -70,7 +70,7 @@ index 52aa347b904e2c2a39c04bfb71dd232cae1eb6db..32812f13cdd123c881c71bbf047fa72b
                <ThemeCycleButton
                  id="theme-cycle"
                  mode={mode}
-@@ -467,7 +449,6 @@ export default function AppSidebar() {
+@@ -511,7 +493,6 @@ export default function AppSidebar({ confirmLeave }: AppSidebarProps = {}) {
            </div>
            <div className="drawer-header-actions">
              <DocsButton ariaLabel={t('menu.docs') || 'Documentation'} />
@@ -79,12 +79,12 @@ index 52aa347b904e2c2a39c04bfb71dd232cae1eb6db..32812f13cdd123c881c71bbf047fa72b
                id="theme-cycle-drawer"
                mode={mode}
 diff --git a/frontend/src/pages/api-docs/endpoints.ts b/frontend/src/pages/api-docs/endpoints.ts
-index 8eb435b295a2761506183c7bcf3ce39a349f4905..a217311146abedd9b1b0c4a21979166956b5562a 100644
+index f8a85e6117940c7ff6b9cf01fec54af26da1d27c..336ea49f45483d0ffa247dddedc93af62a760f18 100644
 --- a/frontend/src/pages/api-docs/endpoints.ts
 +++ b/frontend/src/pages/api-docs/endpoints.ts
-@@ -236,13 +236,6 @@ export const sections: readonly Section[] = [
-           'Mint a CSRF token for the current session. The SPA replays it in the X-CSRF-Token header on unsafe requests. Bearer-token callers can skip this — the middleware short-circuits CSRF for authenticated API requests.',
+@@ -256,14 +256,6 @@ export const sections: readonly Section[] = [
          response: '{\n  "success": true,\n  "obj": "csrf-token-string"\n}',
+         security: [],
        },
 -      {
 -        method: 'GET',
@@ -92,12 +92,13 @@ index 8eb435b295a2761506183c7bcf3ce39a349f4905..a217311146abedd9b1b0c4a219791669
 -        summary:
 -          'Public. Active paid sponsor placements read from the project sponsors.json (cached for 1h); entries outside their from/until window are dropped. Logos are proxied by the panel at /sponsors/logo/{name}. Used by the login page and panel sponsor slots.',
 -        responseSchema: 'SponsorList',
+-        security: [],
 -      },
        {
          method: 'POST',
          path: '/getTwoFactorEnable',
 diff --git a/frontend/src/pages/index/IndexPage.tsx b/frontend/src/pages/index/IndexPage.tsx
-index 63fda3f394c5e484d75dfcd3f355461498a490e1..a3788c73a867a15f2c1048b9da12873738eec11a 100644
+index 98760a2e1c9bce2a2aa6287acd284d3faae681df..fd78e8a1ca9207c4e1a1d0978d6bd80120b3f29d 100644
 --- a/frontend/src/pages/index/IndexPage.tsx
 +++ b/frontend/src/pages/index/IndexPage.tsx
 @@ -22,7 +22,6 @@ import { useStatusQuery } from '@/api/queries/useStatusQuery';
@@ -108,7 +109,7 @@ index 63fda3f394c5e484d75dfcd3f355461498a490e1..a3788c73a867a15f2c1048b9da128737
  import { setMessageInstance } from '@/utils/messageBus';
  import OverviewActionBar from './OverviewActionBar';
  import VitalTile from './VitalTile';
-@@ -226,8 +225,6 @@ export default function IndexPage() {
+@@ -247,8 +246,6 @@ export default function IndexPage() {
                      onOpenVersionSwitch={() => setVersionOpen(true)}
                    />
  
@@ -118,7 +119,7 @@ index 63fda3f394c5e484d75dfcd3f355461498a490e1..a3788c73a867a15f2c1048b9da128737
                      <div className="ov-health" style={{ color: health.color }}>
                        <span className="ov-health-mark" />
 diff --git a/frontend/src/pages/login/LoginPage.tsx b/frontend/src/pages/login/LoginPage.tsx
-index 8c6a96e2f311220561189f82714943ddef48e882..1c4a26f2cebbfbbfc5e0807e774bc677732e1505 100644
+index 5a1c3762d2997147d75060ee20f9a0a13e6d9c2c..97562131451cb91b0ab77ccd2e6392f030fe0939 100644
 --- a/frontend/src/pages/login/LoginPage.tsx
 +++ b/frontend/src/pages/login/LoginPage.tsx
 @@ -27,7 +27,6 @@ import { FormProvider, useForm } from 'react-hook-form';
@@ -129,7 +130,7 @@ index 8c6a96e2f311220561189f82714943ddef48e882..1c4a26f2cebbfbbfc5e0807e774bc677
  import { pauseAnimationsUntilLeave, themeModeKey, useTheme } from '@/hooks/useTheme';
  import { LoginFormSchema, TwoFactorCodeSchema, type LoginFormValues } from '@/schemas/login';
  import './LoginPage.css';
-@@ -251,7 +250,6 @@ export default function LoginPage() {
+@@ -238,7 +237,6 @@ export default function LoginPage() {
                      </Form.Item>
                    </Form>
                  </FormProvider>
@@ -138,7 +139,7 @@ index 8c6a96e2f311220561189f82714943ddef48e882..1c4a26f2cebbfbbfc5e0807e774bc677
              )}
            </div>
 diff --git a/frontend/src/routes/panelRoutes.tsx b/frontend/src/routes/panelRoutes.tsx
-index b003a11df3e02c978006b81637370dbd62ffb26e..63ea3be8f00904ea69aad79aa10a70d2bc372791 100644
+index e256cd4257b3caf8887b9e98d9e28d4e398993f0..d020fdb6df58edec90299daf363554b24b6950b1 100644
 --- a/frontend/src/routes/panelRoutes.tsx
 +++ b/frontend/src/routes/panelRoutes.tsx
 @@ -3,7 +3,6 @@ import type { ComponentType } from 'react';
@@ -165,8 +166,47 @@ index b003a11df3e02c978006b81637370dbd62ffb26e..63ea3be8f00904ea69aad79aa10a70d2
  ];
  
  export const PANEL_ROUTE_PATHS = PANEL_ROUTES.map((route) => route.path);
+diff --git a/frontend/src/styles/page-shell.css b/frontend/src/styles/page-shell.css
+index d4d1cfd4bfcf2a9ef7e9b303413eb0854ce4f516..2e48f6c5ea5ccef06ea6929442df6a253a9ac99e 100644
+--- a/frontend/src/styles/page-shell.css
++++ b/frontend/src/styles/page-shell.css
+@@ -7,8 +7,7 @@
+   .nodes-page,
+   .groups-page,
+   .hosts-page,
+-  .api-docs-page,
+-  .sponsors-page
++  .api-docs-page
+ ) {
+   --bg-page: #e6e8ec;
+   --bg-card: #ffffff;
+diff --git a/frontend/src/test/openapi-runtime-contracts.test.ts b/frontend/src/test/openapi-runtime-contracts.test.ts
+index 4dddca04a33fab3def21645c6bd64d44745a6c90..15fd0fbfd5e9d24ac2c929dbce664ca4e13361dc 100644
+--- a/frontend/src/test/openapi-runtime-contracts.test.ts
++++ b/frontend/src/test/openapi-runtime-contracts.test.ts
+@@ -263,7 +263,7 @@ describe('generated OpenAPI runtime contracts', () => {
+ 
+   it('marks only credential-free routes as public', () => {
+     expect(operation('/csrf-token', 'get').security).toEqual([]);
+-    expect(operation('/sponsors', 'get').security).toEqual([]);
++    expect(spec.paths['/sponsors']).toBeUndefined();
+     // CSRFMiddleware needs the session cookie, so these keep the global requirement.
+     expect(operation('/login', 'post').security).toBeUndefined();
+     expect(operation('/getTwoFactorEnable', 'post').security).toBeUndefined();
+diff --git a/frontend/src/test/overview-global-range.test.tsx b/frontend/src/test/overview-global-range.test.tsx
+index 35e3722f9d1aa0731646564babfae586bf599218..7a0addfa35cc8bf860d87e90296d1bc258ec8978 100644
+--- a/frontend/src/test/overview-global-range.test.tsx
++++ b/frontend/src/test/overview-global-range.test.tsx
+@@ -7,7 +7,6 @@ import { renderWithProviders } from './test-utils';
+ const { get, chart } = vi.hoisted(() => ({ get: vi.fn(), chart: vi.fn() }));
+ 
+ vi.mock('@/layouts/AppSidebar', () => ({ default: () => null }));
+-vi.mock('@/components/sponsor/SponsorSlot', () => ({ default: () => null }));
+ vi.mock('@/components/viz', async (importOriginal) => {
+   const original = await importOriginal<typeof import('@/components/viz')>();
+   return {
 diff --git a/internal/web/controller/index.go b/internal/web/controller/index.go
-index ba0bae364cf64907aa3f784da798422172bad43b..d5995d9a56b89cec8fe93d1438a78a5bee2d75ed 100644
+index d3d71bec5dbbff22faf7c31a9a641b3f3e33b065..fe8a597c77aac9f589baddc02e07a3587f5d24c0 100644
 --- a/internal/web/controller/index.go
 +++ b/internal/web/controller/index.go
 @@ -6,7 +6,6 @@ import (

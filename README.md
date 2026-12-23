@@ -11,7 +11,7 @@
    - 不修改任何 SQLite / PostgreSQL 数据库表结构，完整保留 MCP、VLESS / REALITY / XTLS-Vision、Hysteria2、TUIC、Trojan、VMess、Shadowsocks-2022、入站管理、客户端与流量统计、订阅服务、Telegram Bot、本地监听及 Cloudflare Tunnel 兼容性。
    - 严格提取上游官方 Release 锁定的 **Xray-core** 版本并校验官方 `.dgst` SHA2-256 摘要，提取失败直接中止构建，绝不静默回退至旧版 Xray-core。
 3. **接管面板与 CLI 自更新通道（防覆盖）**：
-   - 面板内置在线更新（`panel.go`）与 `x-ui` 命令行菜单更新均指向 `chb1991/3x-ui-clean`，且 `update.sh` 完整兼容上游 v3.12.0 面板出口代理（`XUI_UPDATE_PROXY`），防止在面板点击更新后被覆盖回官方带广告版本。
+   - 面板内置在线更新（`panel.go`）与 `x-ui` 命令行菜单更新均指向 `chb1991/3x-ui-clean`，且 `update.sh` 完整兼容上游 v3.13.0 面板出口代理（`XUI_UPDATE_PROXY`），防止在面板点击更新后被覆盖回官方带广告版本。
 4. **事务级安全升级、一致性热备与故障自动回滚**：
    - 升级前在持久化暂存目录预校验压缩包、二进制与 SHA256，停机完成 SQLite WAL 一致性全量备份后才替换二进制；升级后自动执行数据库迁移、服务与监听端口健康检查，任一步骤失败立即自动回滚恢复。
 
@@ -20,6 +20,8 @@
 ## 二、快速使用指南
 
 ### 1. 在线一键安装 / 现有面板无损切换为纯净版
+
+> **v3.13.0 升级兼容性**　新安装包含 Xray-core v26.12.22。原位升级默认保留已有内核、MTG 和 Geo 数据，设置环境变量 `XUI_UPGRADE_RUNTIME_DEPS=1` 可同时更新。面板会迁移出站配置，旧内核可能失去多路复用。使用 XDRIVE 或 xmc 时，请协调通信两端同时更新。Trojan 和 Shadowsocks JSON 订阅要求客户端内核至少为 25.10.15。PostgreSQL 连接池需使用会话模式或直连。详见[上游升级说明](https://github.com/MHSanaei/3x-ui/releases/tag/v3.13.0)。
 
 > **安全机制**：若检测到 `/etc/x-ui/x-ui.db` 已存在，脚本会**自动进入原位无损升级模式**，完整保留现有数据库、面板端口、监听地址、`webBasePath`、SSL 证书及所有节点！
 
@@ -81,7 +83,7 @@ x-ui rollback --latest
 ├── patches/
 │   ├── PATCH_BASE                # callsites.patch 当前对应的上游基准 Tag
 │   ├── remove-files.txt          # 物理移除的 11 个前后端广告/赞助专属文件清单
-│   ├── callsites.patch           # 9 个核心调用点文件的最小化 --full-index 3-way 补丁
+│   ├── callsites.patch           # 12 个调用点、样式和契约测试文件的最小化 --full-index 3-way 补丁
 │   ├── apply-clean.sh            # 补丁应用（含浅克隆补齐）、上下文无关语义清理（CSS/Vite/OpenAPI/14 语种翻译）、冲突诊断与零广告门禁
 │   ├── prepare-upstream.sh       # 完整历史克隆 + Tag 校验 + 调用 apply-clean.sh 统一入口
 │   ├── xray-core.sh              # 严格提取上游锁定 Xray-core 版本与 SHA2-256 校验下载

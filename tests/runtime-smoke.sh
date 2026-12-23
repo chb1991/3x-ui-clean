@@ -100,6 +100,11 @@ mcp_off="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bea
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' \
   "${BASE}panel/api/mcp")"
 [[ "${mcp_off}" == "404" ]] || fail "MCP endpoint should be 404 while disabled, got ${mcp_off}"
+# Direct fixture writes bypass the v3.13 settings cache. Reopen the database
+# in a fresh panel process so the enabled probe reads the persisted setting.
+kill -TERM "${PID}"
+wait "${PID}" || [[ "$?" == 143 ]] || fail "panel failed during shutdown"
+PID=""
 python3 - "${WORK}/db/x-ui.db" <<'PY'
 import sqlite3, sys
 con = sqlite3.connect(sys.argv[1], timeout=15)
@@ -108,6 +113,7 @@ con.execute("INSERT INTO settings(key, value) VALUES('mcpEnable', 'true')")
 con.commit()
 con.close()
 PY
+start_panel
 mcp_body="$(curl -sS -w '\n%{http_code}' -X POST -H "Authorization: Bearer ${ADMIN_TOK}" \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26","capabilities":{},"clientInfo":{"name":"smoke","version":"1"}}}' \
@@ -125,9 +131,9 @@ for p in sponsors sponsors/logo/x panel/api/sponsors; do
     *) fail "/${p} returned HTTP ${code}, expected 404" ;;
   esac
 done
-# Unauthenticated /panel/sponsors redirects to login (307) or 404; never 200.
+# A protected SPA path serves the login form with 401 in v3.13, or 404 if absent.
 ps_code="$(curl -s -o /dev/null -w '%{http_code}' "${BASE}panel/sponsors")"
-[[ "${ps_code}" == "307" || "${ps_code}" == "404" ]] || fail "/panel/sponsors returned HTTP ${ps_code}"
+[[ "${ps_code}" == "401" || "${ps_code}" == "404" ]] || fail "/panel/sponsors returned HTTP ${ps_code}"
 echo "PASS: /panel/sponsors -> ${ps_code}"
 
 # The served SPA (and every asset it references) must carry no ad markup.

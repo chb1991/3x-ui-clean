@@ -1,3 +1,10 @@
+## v3.13.0 (2026-12-23)
+
+- **Upstream Release** [MHSanaei/3x-ui v3.13.0](https://github.com/MHSanaei/3x-ui/releases/tag/v3.13.0) at `522ad1e4b1da642e3acb3c22af0e920b585ca5ce`.
+- **Bundled Xray-core** `v26.12.22`. License GPL v3.0.
+- Rebased the Clean patch on the new sidebar, nested page styles and OpenAPI security declarations. Verify the removed public sponsor route is absent from the generated API contract. Panel and CLI updates use `chb1991/3x-ui-clean`.
+- Exercise both runtime preservation and explicit runtime upgrades, including recovery of the original Xray binary. Run the repeat migration while the panel is stopped to respect its maintenance lock.
+
 ## v3.12.0 (2026-11-30)
 
 - **Upstream Release**: [`MHSanaei/3x-ui@v3.12.0`](https://github.com/MHSanaei/3x-ui/releases/tag/v3.12.0)
