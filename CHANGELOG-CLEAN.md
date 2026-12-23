@@ -5,6 +5,15 @@
 - Rebased the Clean patch on the new sidebar, nested page styles and OpenAPI security declarations. Verify the removed public sponsor route is absent from the generated API contract. Panel and CLI updates use `chb1991/3x-ui-clean`.
 - Exercise both runtime preservation and explicit runtime upgrades, including recovery of the original Xray binary. Run the repeat migration while the panel is stopped to respect its maintenance lock.
 
+### SHA256 Checksums
+```text
+6ba3d6338177c4159558c52d37f7d16742a065c3da4f2a00d8815a294fb0fbe8  3x-ui-clean-v3.13.0-linux-amd64-offline.tar.gz
+2bbdcb73a82bcaa35759187aaec6208e72797481ae7b9004fcb2e829bc328dcc  3x-ui-clean-v3.13.0-linux-arm64-offline.tar.gz
+525dc914ab1ee683b2801fe29d86dbcb10216a7b19620c3400846cddcbe39892  3x-ui-clean-v3.13.0-source.tar.gz
+31f5f210e54a98232af29867d0c4449dd7b4ca9736bf1f5612eff679f5678d76  x-ui-linux-amd64.tar.gz
+a064eb1c1c28f62e999f7cb23290109cdb7b826c93ccc07d663de9fee2fde07d  x-ui-linux-arm64.tar.gz
+```
+
 ## v3.12.0 (2026-11-30)
 
 - **Upstream Release**: [`MHSanaei/3x-ui@v3.12.0`](https://github.com/MHSanaei/3x-ui/releases/tag/v3.12.0)
