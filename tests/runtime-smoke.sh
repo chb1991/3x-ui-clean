@@ -125,9 +125,9 @@ for p in sponsors sponsors/logo/x panel/api/sponsors; do
     *) fail "/${p} returned HTTP ${code}, expected 404" ;;
   esac
 done
-# Unauthenticated /panel/sponsors redirects to login (307) or 404; never 200.
+# A protected SPA path serves the login form with 401 in v3.13, or 404 if absent.
 ps_code="$(curl -s -o /dev/null -w '%{http_code}' "${BASE}panel/sponsors")"
-[[ "${ps_code}" == "307" || "${ps_code}" == "404" ]] || fail "/panel/sponsors returned HTTP ${ps_code}"
+[[ "${ps_code}" == "401" || "${ps_code}" == "404" ]] || fail "/panel/sponsors returned HTTP ${ps_code}"
 echo "PASS: /panel/sponsors -> ${ps_code}"
 
 # The served SPA (and every asset it references) must carry no ad markup.

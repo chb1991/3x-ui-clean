@@ -80,7 +80,7 @@ jobs:
           NEW_BUNDLE="new/3x-ui-clean-${NEW}-linux-${{ matrix.arch }}-offline.tar.gz"
           if [[ "${{ matrix.scenario }}" == upgrade ]]; then
             bash tests/run-e2e.sh '${{ matrix.debian }}' upgrade \
-              "old/3x-ui-clean-${OLD}-linux-${{ matrix.arch }}-offline.tar.gz" "${NEW_BUNDLE}" "${OLD#v}" "${NEW#v}"
+              "old/3x-ui-clean-${OLD}-linux-${{ matrix.arch }}-offline.tar.gz" "${NEW_BUNDLE}" "${OLD#v}" "${NEW#v}" "${XRAY}"
           else
             bash tests/run-e2e.sh '${{ matrix.debian }}' fresh "${NEW_BUNDLE}" "${NEW#v}" "${XRAY}"
           fi

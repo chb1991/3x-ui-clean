@@ -6,7 +6,7 @@
 # refuses to run on a host that already has 3X-UI data. Never point this at a
 # production VPS.
 #
-#   upgrade-scenario.sh upgrade <old-offline-bundle> <new-offline-bundle> <old-ver> <new-ver>
+#   upgrade-scenario.sh upgrade <old-offline-bundle> <new-offline-bundle> <old-ver> <new-ver> <xray-ver>
 #       1. fresh-install the OLD clean release, configure local-only listen
 #          (Cloudflare Tunnel style), custom webBasePath, API token, TLS certs and
 #          six representative nodes (VLESS-REALITY, VMess-WS on 127.0.0.1, Trojan-TLS,
@@ -290,8 +290,11 @@ SH
     $API login "${BASE}" "${USER_}" "${PASS}"
     systemctl stop x-ui; db_snapshot "${ART}/db-new.json"; systemctl start x-ui; wait_panel
     db_compare_migrated "${ART}/db-old.json" "${ART}/db-new.json"
-    /usr/local/x-ui/x-ui migrate >/dev/null && pass "x-ui migrate is idempotent on the migrated DB"
-    systemctl restart x-ui; wait_panel
+    # v3.13 holds an exclusive maintenance lease while the panel is running.
+    systemctl stop x-ui
+    /usr/local/x-ui/x-ui migrate >/dev/null || fail "repeat migration failed"
+    pass "x-ui migrate is idempotent on the migrated DB"
+    systemctl start x-ui; wait_panel
     files_snapshot "${ART}/files-new.txt"; diff "${ART}/files-old.txt" "${ART}/files-new.txt" || fail "certs/unit/drop-ins changed by upgrade"
     pass "TLS certificates, systemd unit and sandbox drop-ins untouched"
     ls /var/backups/x-ui/*pre-upgrade.tar.gz >/dev/null || fail "no pre-upgrade backup"
@@ -307,10 +310,27 @@ SH
     $API snapshot "${BASE}" "${TOKEN}" "${ART}/nodes-manual-rollback.json"
     $API compare "${ART}/nodes-old.json" "${ART}/nodes-manual-rollback.json"
     pass "manual rollback restored ${OLD_VER} with all nodes"
+    step "5. Upgrade again with bundled runtime dependencies, then roll back"
+    XUI_UPGRADE_RUNTIME_DEPS=1 bash "${NEWD}/scripts/install.sh" --offline "${NEW_BUNDLE}" -y > "${ART}/runtime-upgrade.log" 2>&1 ||
+        { tail -60 "${ART}/runtime-upgrade.log"; fail "runtime upgrade failed"; }
+    wait_panel
+    wait_nodes
+    [[ "$(/usr/local/x-ui/x-ui -v)" == "${NEW_VER}" ]] || fail "runtime upgrade panel version mismatch"
+    xv="$(/usr/local/x-ui/bin/xray-linux-${ARCH} version | awk 'NR==1{print $2}')"
+    [[ "v${xv}" == "$6" ]] || fail "runtime upgrade Xray version mismatch"
+    $API snapshot "${BASE}" "${TOKEN}" "${ART}/nodes-runtime.json"
+    $API compare "${ART}/nodes-old.json" "${ART}/nodes-runtime.json"
+    x-ui rollback --auto /var/backups/x-ui/latest.tar.gz --no-lock > "${ART}/runtime-rollback.log" 2>&1 ||
+        { tail -40 "${ART}/runtime-rollback.log"; fail "runtime rollback failed"; }
+    wait_panel
+    wait_nodes
+    [[ "$(sha256sum /usr/local/x-ui/bin/xray-linux-${ARCH} | awk '{print $1}')" == "${OLD_XRAY_SHA}" ]] ||
+        fail "runtime rollback did not restore the original Xray binary"
+    [[ "$(/usr/local/x-ui/x-ui -v)" == "${OLD_VER}" ]] || fail "runtime rollback panel version mismatch"
     echo "UPGRADE SCENARIO PASSED"
     ;;
 *)
-    echo "usage: $0 {upgrade <old-bundle> <new-bundle> <old-ver> <new-ver> | fresh <new-bundle> <new-ver> <xray-ver>}" >&2
+    echo "usage: $0 {upgrade <old-bundle> <new-bundle> <old-ver> <new-ver> <xray-ver> | fresh <new-bundle> <new-ver> <xray-ver>}" >&2
     exit 2
     ;;
 esac

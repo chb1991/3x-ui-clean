@@ -8,7 +8,7 @@
 #
 # Environment:
 #   CLEAN_REPO             owner/repo used for panel & CLI self-update (default chb1991/3x-ui-clean)
-#   EXPECTED_UPSTREAM_TAG  if set (e.g. v3.12.0), refuse to patch any other upstream version
+#   EXPECTED_UPSTREAM_TAG  if set (e.g. v3.13.0), refuse to patch any other upstream version
 #   CLEAN_TREE_OUT         if set, write the git tree id of the patched source to this file
 #   PATCH_DIAG_OUT         if set, write a Markdown conflict/failure report on error
 #
@@ -290,7 +290,7 @@ fi
 #     generated/ is rebuilt by openapigen (and checked after frontend build).
 #     MTProto "adTag" (Telegram sponsored channel of the user's own proxy) is a
 #     protocol feature, not a panel advertisement, and is intentionally kept.
-FORBIDDEN_PATTERN='SponsorSlot|SponsorCard|SponsorList|useSponsorsQuery|GetSponsors|GetSponsorLogo|sponsorLogo|DonateButton|DONATE_URL|donate\.sanaei|sponsors\.sanaei|MHSanaei/sponsors|pages/sponsors|lib/sponsors|components/sponsor|"/sponsors|/sponsors/logo|menu\.sponsors|menu\.donate|sidebar-donate|login-sponsor|sponsors-page|keys\.sponsors|\|sponsors\|'
+FORBIDDEN_PATTERN='SponsorSlot|SponsorCard|SponsorList|useSponsorsQuery|GetSponsors|GetSponsorLogo|sponsorLogo|DonateButton|DONATE_URL|donate\.sanaei|sponsors\.sanaei|MHSanaei/sponsors|pages/sponsors|lib/sponsors|components/sponsor|"/sponsors|/sponsors/logo|menu\.sponsors|menu\.donate|sidebar-donate|login-sponsor|sponsors-page|keys\.sponsors|[|]sponsors[|]'
 if git grep -n -E "${FORBIDDEN_PATTERN}" -- \
     internal frontend/src frontend/vite.config.js main.go tools \
     ':!frontend/src/generated' 2>/dev/null; then

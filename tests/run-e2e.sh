@@ -2,7 +2,7 @@
 # ==============================================================================
 # Host-side driver for the real-systemd Debian E2E tests (ephemeral containers).
 #
-#   tests/run-e2e.sh <debian-major> upgrade <old-offline-bundle> <new-offline-bundle> <old-ver> <new-ver>
+#   tests/run-e2e.sh <debian-major> upgrade <old-offline-bundle> <new-offline-bundle> <old-ver> <new-ver> <xray-ver>
 #   tests/run-e2e.sh <debian-major> fresh   <new-offline-bundle> <new-ver> <xray-ver>
 #
 # Each bundle must sit next to its <bundle>.sha256. Artifacts/logs are copied to
