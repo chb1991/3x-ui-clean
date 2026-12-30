@@ -240,6 +240,20 @@ arch() {
 TARGET_ARCH="$(arch)"
 [[ "${TARGET_ARCH}" == "unknown" ]] && _fail "Unsupported CPU architecture: $(uname -m)"
 
+# Refuse in-place updates inside official container images (XUI_IN_DOCKER=true),
+# or in containers without an installed service unit; init-bearing containers
+# with a real unit remain supported unless XUI_IN_DOCKER=true.
+if [[ "${XUI_IN_DOCKER:-}" == "true" ]]; then
+    _fail "ERROR: This panel runs from a container image and cannot be updated in place. Update the image and recreate the container on the host."
+fi
+if [[ -f /.dockerenv || -f /run/.containerenv ]]; then
+    unit_check="${xui_service}/x-ui.service"
+    [[ "${release}" == "alpine" ]] && unit_check="/etc/init.d/x-ui"
+    if [[ ! -f "${unit_check}" ]]; then
+        _fail "ERROR: This panel runs from a container image and cannot be updated in place. Update the image and recreate the container on the host."
+    fi
+fi
+
 if [[ ! -d "${xui_folder}" || ! -f "${xui_folder}/x-ui" ]]; then
     _fail "ERROR: 3X-UI is not installed in ${xui_folder}. Run install.sh first."
 fi
@@ -290,12 +304,15 @@ else
     fi
     if [[ -z "${target_tag}" ]]; then
         echo -e "${green}[1/6] Resolving latest release tag from ${CLEAN_REPO}...${plain}"
-        target_tag="$(curl ${curl_proxy[@]+"${curl_proxy[@]}"} -fsSL --retry 3 --connect-timeout 15 "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' | head -n1 || true)"
+        target_tag="$(curl ${curl_proxy[@]+"${curl_proxy[@]}"} -fsSL --retry 3 --connect-timeout 15 "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" 2>/dev/null | sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n1 || true)"
         if [[ -z "${target_tag}" ]]; then
             redirect_url="$(curl ${curl_proxy[@]+"${curl_proxy[@]}"} -fsSLI -o /dev/null -w '%{url_effective}' --retry 3 --connect-timeout 15 "https://github.com/${CLEAN_REPO}/releases/latest" 2>/dev/null || true)"
             target_tag="$(echo "${redirect_url}" | sed -n 's#.*/releases/tag/##p' | tr -d '[:space:]')"
         fi
         [[ -z "${target_tag}" ]] && _fail "ERROR: Could not resolve latest release tag from ${CLEAN_REPO}."
+    fi
+    if [[ "${target_tag}" != "dev-latest" && ! "${target_tag}" =~ ^v?[0-9]{1,6}\.[0-9]{1,6}(\.[0-9]{1,6})?([.-][0-9A-Za-z.-]+)?$ ]]; then
+        _fail "ERROR: Unexpected release tag '${target_tag}'."
     fi
 
     # Download the fully versioned bundle containing the exact matching helper
@@ -532,6 +549,16 @@ fi
 chown -R root:root "${xui_folder}" 2>/dev/null || true
 [[ -f "${xui_folder}/bin/config.json" ]] && chmod 640 "${xui_folder}/bin/config.json" 2>/dev/null || true
 
+if [[ -f /usr/local/libexec/3x-ui-pg-maintenance ]]; then
+    echo -e "${green}Refreshing PostgreSQL maintenance runner...${plain}"
+    if install -m 0755 -o root -g root "${xui_folder}/x-ui" /usr/local/libexec/3x-ui-pg-maintenance.new; then
+        mv -f /usr/local/libexec/3x-ui-pg-maintenance.new /usr/local/libexec/3x-ui-pg-maintenance
+    else
+        rm -f /usr/local/libexec/3x-ui-pg-maintenance.new
+        _fail "ERROR: Failed to refresh PostgreSQL maintenance runner"
+    fi
+fi
+
 # ------------------------------------------------------------------------------
 # Step 4: Run Idempotent Database Migration
 # ------------------------------------------------------------------------------
@@ -552,6 +579,11 @@ post_listenIP="$(echo "${settings_out}" | grep -Eo 'listenIP: .+' | awk '{print 
 # Step 5: Refresh Service Unit & Sandbox Drop-In
 # ------------------------------------------------------------------------------
 echo -e "${green}[5/6] Updating service unit configuration...${plain}"
+if [[ -f /root/cert/ip/.xui-ip-ssl/renew-v1 ]] && grep -Fq 'ip_ssl_refresh_runner()' /usr/bin/x-ui 2>/dev/null; then
+    echo -e "${green}Refreshing IP certificate renewal job...${plain}"
+    /usr/bin/x-ui refresh-ip-ssl-job ||
+        echo -e "${yellow}The IP certificate renewal job could not be refreshed. Issue the certificate again from the SSL menu.${plain}"
+fi
 if [[ "${release}" == "alpine" ]]; then
     if [[ -f "${stage_dir}/x-ui/x-ui.rc" ]]; then
         cp -f "${stage_dir}/x-ui/x-ui.rc" /etc/init.d/x-ui

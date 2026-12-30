@@ -215,12 +215,15 @@ if [[ -n "${offline_archive}" ]]; then
 else
     if [[ -z "${target_tag}" ]]; then
         echo -e "${green}[2/5] Resolving latest release tag from ${CLEAN_REPO}...${plain}"
-        target_tag="$(curl -fsSL --retry 3 --connect-timeout 15 "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" 2>/dev/null | grep '"tag_name":' | sed -E 's/.*"([^"]+)".*/\1/' | head -n1 || true)"
+        target_tag="$(curl -fsSL --retry 3 --connect-timeout 15 "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" 2>/dev/null | sed -nE 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/p' | head -n1 || true)"
         if [[ -z "${target_tag}" ]]; then
             redirect_url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' --retry 3 --connect-timeout 15 "https://github.com/${CLEAN_REPO}/releases/latest" 2>/dev/null || true)"
             target_tag="$(echo "${redirect_url}" | sed -n 's#.*/releases/tag/##p' | tr -d '[:space:]')"
         fi
         [[ -z "${target_tag}" ]] && _fail "ERROR: Could not resolve latest release tag from ${CLEAN_REPO}."
+    fi
+    if [[ ! "${target_tag}" =~ ^v?[0-9]{1,6}\.[0-9]{1,6}(\.[0-9]{1,6})?([.-][0-9A-Za-z.-]+)?$ ]]; then
+        _fail "ERROR: Unexpected release tag '${target_tag}'."
     fi
 
     download_url="https://github.com/${CLEAN_REPO}/releases/download/${target_tag}/x-ui-linux-${TARGET_ARCH}.tar.gz"

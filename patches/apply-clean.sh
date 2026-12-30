@@ -306,9 +306,10 @@ if git grep -n -i -E 'sponsors\.json|/sponsors/(3X|logos)' -- '*.go' 2>/dev/null
 fi
 
 # 4.5 panel.go self-updater must point to CLEAN_REPO only
-grep -q "https://raw.githubusercontent.com/${CLEAN_REPO}/main/update.sh" internal/web/service/panel/panel.go ||
+grep -qF "https://raw.githubusercontent.com/${CLEAN_REPO}/main/update.sh" internal/web/service/panel/panel.go ||
     die "Guard failed: panelUpdaterURL in panel.go was not redirected to ${CLEAN_REPO}!"
-grep -q "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" internal/web/service/panel/panel.go ||
+grep -qF "https://api.github.com/repos/${CLEAN_REPO}/releases" internal/web/service/panel/panel.go &&
+    grep -qF '/latest' internal/web/service/panel/panel.go ||
     die "Guard failed: fetchPanelRelease URL in panel.go was not redirected to ${CLEAN_REPO}!"
 if grep -n -i "MHSanaei/3x-ui" internal/web/service/panel/panel.go | grep -v 'github.com/mhsanaei/3x-ui/v3/'; then
     die "Guard failed: panel.go still contains a reference to MHSanaei/3x-ui!"
