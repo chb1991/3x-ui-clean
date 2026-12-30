@@ -248,7 +248,7 @@ sed -i \
     -e "s|https://api.github.com/repos/MHSanaei/3x-ui/releases|https://api.github.com/repos/${CLEAN_REPO}/releases|g" \
     internal/web/service/panel/panel.go
 
-# 3.2 Shell scripts (x-ui.sh, update.sh, install.sh)
+# 3.2 Shell scripts (x-ui.sh, update.sh, install.sh) and their release-URL tests
 for sh_file in x-ui.sh update.sh install.sh; do
     if [[ -f "${sh_file}" ]]; then
         sed -i \
@@ -262,6 +262,12 @@ for sh_file in x-ui.sh update.sh install.sh; do
             "${sh_file}"
     fi
 done
+if [[ -f scripts_install_update_test.go ]]; then
+    sed -i \
+        -e "s|github.com/MHSanaei/3x-ui/releases|github.com/${CLEAN_REPO}/releases|g" \
+        -e "s|github.com/mhsanaei/3x-ui/releases|github.com/${CLEAN_REPO}/releases|g" \
+        scripts_install_update_test.go
+fi
 
 # 3.3 Inject `x-ui backup` and `x-ui rollback` subcommands into x-ui.sh if not already present
 if ! grep -q '"backup")' x-ui.sh; then
