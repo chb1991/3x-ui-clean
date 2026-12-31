@@ -248,7 +248,7 @@ sed -i \
     -e "s|https://api.github.com/repos/MHSanaei/3x-ui/releases|https://api.github.com/repos/${CLEAN_REPO}/releases|g" \
     internal/web/service/panel/panel.go
 
-# 3.2 Shell scripts (x-ui.sh, update.sh, install.sh)
+# 3.2 Shell scripts (x-ui.sh, update.sh, install.sh) and their release-URL tests
 for sh_file in x-ui.sh update.sh install.sh; do
     if [[ -f "${sh_file}" ]]; then
         sed -i \
@@ -262,6 +262,12 @@ for sh_file in x-ui.sh update.sh install.sh; do
             "${sh_file}"
     fi
 done
+if [[ -f scripts_install_update_test.go ]]; then
+    sed -i \
+        -e "s|github.com/MHSanaei/3x-ui/releases|github.com/${CLEAN_REPO}/releases|g" \
+        -e "s|github.com/mhsanaei/3x-ui/releases|github.com/${CLEAN_REPO}/releases|g" \
+        scripts_install_update_test.go
+fi
 
 # 3.3 Inject `x-ui backup` and `x-ui rollback` subcommands into x-ui.sh if not already present
 if ! grep -q '"backup")' x-ui.sh; then
@@ -306,9 +312,10 @@ if git grep -n -i -E 'sponsors\.json|/sponsors/(3X|logos)' -- '*.go' 2>/dev/null
 fi
 
 # 4.5 panel.go self-updater must point to CLEAN_REPO only
-grep -q "https://raw.githubusercontent.com/${CLEAN_REPO}/main/update.sh" internal/web/service/panel/panel.go ||
+grep -qF "https://raw.githubusercontent.com/${CLEAN_REPO}/main/update.sh" internal/web/service/panel/panel.go ||
     die "Guard failed: panelUpdaterURL in panel.go was not redirected to ${CLEAN_REPO}!"
-grep -q "https://api.github.com/repos/${CLEAN_REPO}/releases/latest" internal/web/service/panel/panel.go ||
+grep -qF "https://api.github.com/repos/${CLEAN_REPO}/releases" internal/web/service/panel/panel.go &&
+    grep -qF '/latest' internal/web/service/panel/panel.go ||
     die "Guard failed: fetchPanelRelease URL in panel.go was not redirected to ${CLEAN_REPO}!"
 if grep -n -i "MHSanaei/3x-ui" internal/web/service/panel/panel.go | grep -v 'github.com/mhsanaei/3x-ui/v3/'; then
     die "Guard failed: panel.go still contains a reference to MHSanaei/3x-ui!"

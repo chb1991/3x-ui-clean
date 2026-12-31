@@ -1,3 +1,11 @@
+## v3.13.5 (2026-12-30)
+
+- **Upstream Release** [MHSanaei/3x-ui v3.13.5](https://github.com/MHSanaei/3x-ui/releases/tag/v3.13.5) at `8557685aa14feee51c69e1668890678bd0292380`.
+- **Bundled Xray-core** `v26.12.22`. License GPL v3.0.
+- Refreshed `patches/callsites.patch` (`patches/PATCH_BASE` = `v3.13.5`) and updated the `panel.go` self-update guard in `patches/apply-clean.sh` for the refactored `githubReleaseBaseURL` variable. Panel and CLI updates continue to target `chb1991/3x-ui-clean`.
+- Updated `tests/runtime-smoke.sh` to match upstream's HTTP 200 login-page behavior on protected SPA paths while verifying non-HTML 404 and zero ad/sponsor markup.
+- Ported upstream `install.sh` / `update.sh` hardening into Clean maintenance scripts: compact GitHub API JSON `tag_name` parsing and release tag validation, container-image in-place update refusal (`XUI_IN_DOCKER=true` or unitless containers), and optional PostgreSQL maintenance / IP SSL renewal runner refresh on upgrade.
+
 ## v3.13.0 (2026-12-23)
 
 - **Upstream Release** [MHSanaei/3x-ui v3.13.0](https://github.com/MHSanaei/3x-ui/releases/tag/v3.13.0) at `522ad1e4b1da642e3acb3c22af0e920b585ca5ce`.

@@ -131,10 +131,26 @@ for p in sponsors sponsors/logo/x panel/api/sponsors; do
     *) fail "/${p} returned HTTP ${code}, expected 404" ;;
   esac
 done
-# A protected SPA path serves the login form with 401 in v3.13, or 404 if absent.
-ps_code="$(curl -s -o /dev/null -w '%{http_code}' "${BASE}panel/sponsors")"
-[[ "${ps_code}" == "401" || "${ps_code}" == "404" ]] || fail "/panel/sponsors returned HTTP ${ps_code}"
-echo "PASS: /panel/sponsors -> ${ps_code}"
+# Protected SPA routes serve the login form (HTTP 200 since v3.13.5, 401 in v3.13.0)
+# for HTML clients and 404 for non-HTML requests; no /panel/sponsors route exists.
+ps_json_code="$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' "${BASE}panel/sponsors")"
+[[ "${ps_json_code}" == "404" ]] || fail "/panel/sponsors (non-HTML) returned HTTP ${ps_json_code}, expected 404"
+ps_code="$(curl -s -o "${WORK}/panel-sponsors.html" -w '%{http_code}' "${BASE}panel/sponsors")"
+case "${ps_code}" in
+  401|404) ;;
+  200)
+    grep -q 'window\.X_UI_BASE_PATH=' "${WORK}/panel-sponsors.html" ||
+      fail "/panel/sponsors returned HTTP 200 without embedded login page marker"
+    if grep -q 'window\.X_UI_CUR_VER=' "${WORK}/panel-sponsors.html"; then
+      fail "/panel/sponsors served authenticated SPA shell instead of login page"
+    fi
+    if grep -q -i -E 'sponsor|donate' "${WORK}/panel-sponsors.html"; then
+      fail "/panel/sponsors login page contains sponsor/donate markup"
+    fi
+    ;;
+  *) fail "/panel/sponsors returned HTTP ${ps_code}" ;;
+esac
+echo "PASS: /panel/sponsors -> ${ps_code} (non-HTML: ${ps_json_code})"
 
 # The served SPA (and every asset it references) must carry no ad markup.
 grep -o -E '(src|href)="[^"]+\.(js|css)"' "${WORK}/index.html" | cut -d'"' -f2 | sort -u > "${WORK}/assets"
