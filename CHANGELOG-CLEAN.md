@@ -6,6 +6,15 @@
 - Updated `tests/runtime-smoke.sh` to match upstream's HTTP 200 login-page behavior on protected SPA paths while verifying non-HTML 404 and zero ad/sponsor markup.
 - Ported upstream `install.sh` / `update.sh` hardening into Clean maintenance scripts: compact GitHub API JSON `tag_name` parsing and release tag validation, container-image in-place update refusal (`XUI_IN_DOCKER=true` or unitless containers), and optional PostgreSQL maintenance / IP SSL renewal runner refresh on upgrade.
 
+### SHA256 Checksums
+```text
+345cbf3ff52d5bbb688eca8611ec70a52420688f7bc8f862a0dbd4b861bd4ad6  3x-ui-clean-v3.13.5-linux-amd64-offline.tar.gz
+5adcd5d5ab2627fe4bd5ad4b1512774a7fd2c8846eef806eb8832b2d5b3c8532  3x-ui-clean-v3.13.5-linux-arm64-offline.tar.gz
+dd1ec9b86768d84e01a9a72adacac0a768b8496e048054b29809f8b9e40b10da  3x-ui-clean-v3.13.5-source.tar.gz
+cadde3d3a8a4d71738e5eb4ead79ab3f121d8945d9e08cab63050fd9d028b4bd  x-ui-linux-amd64.tar.gz
+af6ed53b4222e902d04bbeb601361706529196a91e930c1c91458a51175ac319  x-ui-linux-arm64.tar.gz
+```
+
 ## v3.13.0 (2026-12-23)
 
 - **Upstream Release** [MHSanaei/3x-ui v3.13.0](https://github.com/MHSanaei/3x-ui/releases/tag/v3.13.0) at `522ad1e4b1da642e3acb3c22af0e920b585ca5ce`.
